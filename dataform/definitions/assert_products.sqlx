@@ -1,0 +1,9 @@
+config {
+  type: "assertion",
+  tags: ["gate"]
+}
+
+SELECT sku FROM ${ref("raw_products")}
+GROUP BY sku
+HAVING sku IS NULL OR TRIM(sku) = "" OR COUNT(*) > 1
+  OR COUNTIF(label IS NULL OR category IS NULL OR price_cents IS NULL OR price_cents < 0) > 0

@@ -1,0 +1,41 @@
+config {
+  type: "incremental",
+  uniqueKey: ["line_id"],
+  dependencies: ["assert_orders", "assert_stocks", "assert_products"],
+  tags: ["mart"],
+  bigquery: {
+    partitionBy: "business_date",
+    clusterBy: ["store", "category", "sku"],
+    requirePartitionFilter: true,
+    updatePartitionFilter: "business_date >= DATE '" + dataform.projectConfig.vars.replay_from + "'"
+  },
+  description: "Dernière version d’une ligne Drive et dernier relevé de stock antérieur à la commande."
+}
+
+WITH latest_orders AS (
+  SELECT o.*
+  FROM ${ref("raw_orders")} o
+  ${when(incremental(), "WHERE DATE(ordered_at) >= DATE '" + dataform.projectConfig.vars.replay_from + "'")}
+  QUALIFY ROW_NUMBER() OVER(PARTITION BY line_id ORDER BY recorded_at DESC, event_id DESC) = 1
+), matched AS (
+  SELECT o.*, p.label AS product, p.category, p.price_cents, s.available_units AS stock, s.stock_at,
+         CAST(ROUND(TIMESTAMP_DIFF(o.ordered_at, s.stock_at, SECOND) / 60.0) AS INT64) AS freshness_minutes
+  FROM latest_orders o
+  JOIN ${ref("raw_products")} p USING(sku)
+  LEFT JOIN ${ref("raw_stocks")} s
+    ON s.store = o.store AND s.sku = o.sku
+    AND s.stock_at BETWEEN TIMESTAMP_SUB(o.ordered_at, INTERVAL 18 HOUR) AND o.ordered_at
+  QUALIFY ROW_NUMBER() OVER(PARTITION BY o.line_id ORDER BY s.stock_at DESC, s.event_id DESC) = 1
+)
+SELECT event_id, line_id, DATE(ordered_at) AS business_date, store, sku, product, category,
+       ordered_at, recorded_at, stock_at, ordered_units, picked_units, substituted_units,
+       ordered_units - picked_units - substituted_units AS unfulfilled_units, promotion, stock, freshness_minutes,
+       CASE
+         WHEN picked_units = ordered_units THEN "ok"
+         WHEN stock_at IS NULL THEN "stock_inconnu"
+         WHEN freshness_minutes > 120 THEN "flux_perime"
+         WHEN stock = 0 THEN "rupture"
+         ELSE "ecart_stock"
+       END AS state,
+       (ordered_units - picked_units - substituted_units) * price_cents AS unmet_value_cents
+FROM matched

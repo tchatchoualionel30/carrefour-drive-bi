@@ -1,0 +1,26 @@
+config {
+  type: "assertion",
+  tags: ["gate"]
+}
+
+WITH source AS (
+  SELECT * FROM ${ref("raw_stocks")}
+), invalid_rows AS (
+  SELECT "invalid_stock" AS rule, COALESCE(event_id, "(null)") AS record_key
+  FROM source s
+  LEFT JOIN ${ref("raw_products")} p USING(sku)
+  WHERE event_id IS NULL OR TRIM(event_id) = "" OR p.sku IS NULL
+    OR store NOT IN ("D01", "D02", "D03", "D04") OR store IS NULL
+    OR stock_at IS NULL OR available_units IS NULL OR available_units NOT BETWEEN 0 AND 1000000
+), event_conflicts AS (
+  SELECT "conflicting_event" AS rule, event_id AS record_key
+  FROM source s GROUP BY event_id
+  HAVING COUNT(DISTINCT TO_JSON_STRING(s)) > 1
+), value_conflicts AS (
+  SELECT "ambiguous_stock_version" AS rule, CONCAT(store, "/", sku, "/", CAST(stock_at AS STRING)) AS record_key
+  FROM source GROUP BY store, sku, stock_at
+  HAVING COUNT(DISTINCT available_units) > 1
+)
+SELECT * FROM invalid_rows
+UNION ALL SELECT * FROM event_conflicts
+UNION ALL SELECT * FROM value_conflicts

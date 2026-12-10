@@ -1,0 +1,7 @@
+defaultProject: retail-drive-demo-project
+defaultLocation: EU
+defaultDataset: demo_carrefour_drive_bi
+defaultAssertionDataset: demo_carrefour_drive_assertions
+vars:
+  raw_dataset: demo_carrefour_drive_raw
+  replay_from: "2026-11-02"

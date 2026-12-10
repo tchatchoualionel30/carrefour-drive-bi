@@ -1,0 +1,11 @@
+{
+  "name": "carrefour-drive-dataform-demo",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@dataform/core": "3.0.50"
+  },
+  "devDependencies": {
+    "@dataform/cli": "3.0.50"
+  }
+}

@@ -1,0 +1,68 @@
+stages:
+  - test
+  - rehearsal
+  - cloud_demo
+
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
+      when: never
+    - if: '$CI_COMMIT_BRANCH'
+
+python_checks:
+  stage: test
+  image: python:3.12-slim
+  script:
+    - python -m unittest discover -s tests -v
+
+dataform_compile:
+  stage: test
+  image: node:24
+  script:
+    - mkdir -p ci-artifacts
+    - cd dataform
+    - npx --yes pnpm@11.25.0 install --frozen-lockfile --ignore-scripts --config.strict-dep-builds=false
+    - npx --yes pnpm@11.25.0 exec dataform compile . --json > ../ci-artifacts/graph.json
+    - cd ..
+    - |
+      node -e 'const g = require("./ci-artifacts/graph.json"); const err = g.graphErrors?.compilationErrors ?? []; if (err.length) {console.error(err); process.exit(1)} console.log(g.targets.map(t => t.name).join(", "));'
+  artifacts:
+    when: always
+    paths:
+      - ci-artifacts/graph.json
+    expire_in: 14 days
+
+recette_locale:
+  stage: rehearsal
+  image: python:3.12-slim
+  needs: [python_checks, dataform_compile]
+  script:
+    - python -m drive_bi.rehearse --output ci-artifacts/recette
+  artifacts:
+    when: always
+    paths:
+      - ci-artifacts/recette/
+    expire_in: 14 days
+
+finops_bigquery:
+  stage: cloud_demo
+  image: python:3.12-slim
+  needs: [recette_locale]
+  rules:
+    - if: '$CI_COMMIT_REF_PROTECTED == "true" && $BQ_DEMO_PROJECT && $BQ_DEMO_DATASET'
+      when: manual
+  script:
+    - python -m pip install -r requirements-cloud.txt
+    - >-
+      python -m drive_bi.bigquery_demo --project "$BQ_DEMO_PROJECT" --dataset "$BQ_DEMO_DATASET"
+      benchmark --output ci-artifacts/finops-dry-run.json
+    - |
+      if [ "$BQ_MEASURE" = "1" ]; then
+        python -m drive_bi.bigquery_demo --project "$BQ_DEMO_PROJECT" --dataset "$BQ_DEMO_DATASET" benchmark --execute --output ci-artifacts/finops-bigquery.json
+      fi
+  artifacts:
+    when: always
+    paths:
+      - ci-artifacts/
+    expire_in: 14 days

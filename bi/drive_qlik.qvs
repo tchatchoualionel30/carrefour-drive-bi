@@ -1,0 +1,39 @@
+SET DecimalSep='.';
+SET ThousandSep=',';
+SET DateFormat='YYYY-MM-DD';
+SET TimestampFormat='YYYY-MM-DD hh:mm:ss';
+
+Performance:
+LOAD
+    Hash128([date], [store], [category])                 as [%JourDriveRayon],
+    Date(Date#([date], 'YYYY-MM-DD'))                    as [Jour],
+    [store]                                             as [Drive],
+    [category]                                          as [Rayon],
+    Num#([ordered_units], '0')                           as [Unités commandées],
+    Num#([picked_units], '0')                            as [Unités à l’identique],
+    Num#([substituted_units], '0')                       as [Unités substituées],
+    Num#([unfulfilled_units], '0')                       as [Unités non servies],
+    Num#([stockout_lines], '0')                          as [Lignes en rupture],
+    Num#([stale_lines], '0')                             as [Lignes avec flux périmé],
+    Num#([suspect_lines], '0')                           as [Lignes avec écart stock],
+    Num#([unknown_lines], '0')                           as [Lignes avec stock inconnu]
+FROM [lib://DataFiles/drive_kpis.csv]
+(txt, utf8, embedded labels, delimiter is ',', msq);
+
+Ecarts:
+LOAD
+    Hash128([date], [store], [category])                  as [%JourDriveRayon],
+    [order_line]                                        as [Ligne de commande],
+    [sku]                                               as [Référence article],
+    [product]                                           as [Produit],
+    Pick(Match([state], 'rupture', 'flux_perime', 'ecart_stock', 'stock_inconnu'),
+         'Rupture observée', 'Flux de stock périmé', 'Écart stock / préparation', 'Stock inconnu') as [Type d’écart],
+    [promotion]                                         as [Promotion],
+    Num#([stock], '0')                                   as [Stock observé],
+    Num#([freshness_minutes], '0')                       as [Âge du stock en minutes],
+    Num#([unfulfilled_units], '0')                       as [Unités non servies (écart)],
+    [ordered_at]                                        as [Horodatage commande],
+    [recorded_at]                                       as [Horodatage réception],
+    [stock_at]                                          as [Horodatage observation stock]
+FROM [lib://DataFiles/drive_incidents.csv]
+(txt, utf8, embedded labels, delimiter is ',', msq);

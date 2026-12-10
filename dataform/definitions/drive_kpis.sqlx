@@ -1,0 +1,17 @@
+config {
+  type: "view",
+  tags: ["bi"],
+  description: "Agrégats quotidiens par Drive et catégorie, prêts pour Looker Studio."
+}
+
+SELECT business_date, store, category, COUNT(*) AS line_count,
+       SUM(ordered_units) AS ordered_units, SUM(picked_units) AS picked_units,
+       SUM(substituted_units) AS substituted_units, SUM(unfulfilled_units) AS unfulfilled_units,
+       SAFE_DIVIDE(SUM(picked_units + substituted_units), SUM(ordered_units)) AS fill_rate,
+       SAFE_DIVIDE(SUM(picked_units), SUM(ordered_units)) AS original_fill_rate,
+       COUNTIF(state = "rupture") AS stockout_lines, COUNTIF(state = "flux_perime") AS stale_lines,
+       COUNTIF(state = "ecart_stock") AS suspect_lines, COUNTIF(state = "stock_inconnu") AS unknown_lines,
+       SUM(unmet_value_cents) AS unmet_value_cents
+FROM ${ref("drive_facts")}
+WHERE business_date >= DATE '2020-01-01'
+GROUP BY business_date, store, category

@@ -1,0 +1,40 @@
+config {
+  type: "assertion",
+  tags: ["gate"]
+}
+
+WITH source AS (
+  SELECT * FROM ${ref("raw_orders")}
+),
+invalid_rows AS (
+  SELECT "invalid_order" AS rule, COALESCE(event_id, "(null)") AS record_key
+  FROM source o
+  LEFT JOIN ${ref("raw_products")} p USING (sku)
+  WHERE event_id IS NULL OR TRIM(event_id) = "" OR line_id IS NULL OR TRIM(line_id) = ""
+    OR p.sku IS NULL OR store NOT IN ("D01", "D02", "D03", "D04") OR store IS NULL
+    OR ordered_at IS NULL OR recorded_at IS NULL OR recorded_at < ordered_at
+    OR ordered_units IS NULL OR picked_units IS NULL OR substituted_units IS NULL OR promotion IS NULL
+    OR ordered_units NOT BETWEEN 1 AND 100000 OR picked_units < 0 OR substituted_units < 0
+    OR picked_units + substituted_units > ordered_units OR promotion NOT IN (0, 1)
+),
+event_conflicts AS (
+  SELECT "conflicting_event" AS rule, event_id AS record_key
+  FROM source o GROUP BY event_id
+  HAVING COUNT(DISTINCT TO_JSON_STRING(o)) > 1
+),
+identity_conflicts AS (
+  SELECT "changed_order_identity" AS rule, line_id AS record_key
+  FROM source
+  GROUP BY line_id
+  HAVING COUNT(DISTINCT TO_JSON_STRING(STRUCT(store,sku,ordered_at,ordered_units,promotion))) > 1
+),
+version_conflicts AS (
+  SELECT "ambiguous_order_version" AS rule, line_id AS record_key
+  FROM source
+  GROUP BY line_id, recorded_at
+  HAVING COUNT(DISTINCT TO_JSON_STRING(STRUCT(picked_units,substituted_units))) > 1
+)
+SELECT * FROM invalid_rows
+UNION ALL SELECT * FROM event_conflicts
+UNION ALL SELECT * FROM identity_conflicts
+UNION ALL SELECT * FROM version_conflicts

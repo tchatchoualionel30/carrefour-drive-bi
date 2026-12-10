@@ -1,0 +1,24 @@
+{
+  "engine": "DuckDB 2.0.1",
+  "rows_loaded": 360000,
+  "filters": {
+    "from": "2026-11-25",
+    "to": "2026-12-01"
+  },
+  "rounds_after_warmup": 5,
+  "same_results": true,
+  "business_rows": 28,
+  "result_sha256": "30fa348d525c54fae36e16628633ed18006529cb64b970c5d305db5831979ddf",
+  "flat": {
+    "fichiers_eligibles": 1,
+    "taille_compressee_octets": 1088819,
+    "latence_mediane_ms": 9.612
+  },
+  "partitioned": {
+    "fichiers_total": 180,
+    "fichiers_eligibles": 7,
+    "taille_compressee_octets_eligibles": 58213,
+    "latence_mediane_ms": 33.369
+  },
+  "note": "La taille des fichiers éligibles n'est pas le nombre d'octets lus ni un coût BigQuery. Les latences locales sont indicatives et peuvent favoriser le fichier unique."
+}

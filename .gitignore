@@ -1,0 +1,10 @@
+.env
+.venv/
+.streamlit/secrets.toml
+__pycache__/
+.pytest_cache/
+runtime/
+node_modules/
+*.sqlite*
+*.duckdb*
+.df-credentials.json
