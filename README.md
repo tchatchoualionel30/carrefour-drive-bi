@@ -4,7 +4,7 @@ Projet de candidature de Lionel Tchatchoua Njanjo pour l’alternance Data / BI 
 
 ![Tableau de bord Drive avec les taux de service et la répartition des écarts](captures/01-performance-drive.png)
 
-[Guide PDF](docs/guide-pilotage-drive.pdf) · [Investigation](captures/02-investigation-drive.png) · [Recette bloquée](captures/03-recette-bloquante.png)
+[Guide PDF](docs/guide-pilotage-drive.pdf) · [Investigation](captures/02-investigation-drive.png) · [Recette bloquée](captures/03-recette-bloquante.png) · [Application Qlik avec données](bi/Carrefour-Drive-Qlik.qvf)
 
 ## Lancer la démonstration
 
@@ -31,7 +31,9 @@ Le scénario classe le stock en quatre états d’écart. Une observation périm
 
 ## BI et intégration
 
-La restitution testée s’exécute dans Streamlit. Le [kit Qlik Sense](bi/guide-qlik.md) fournit le script de chargement, les CSV vérifiés et les expressions à reprendre. Le même export peut servir de source tabulaire dans Looker Studio. Le dépôt fournit la reprise BI dans un tenant équipé.
+La restitution a été vérifiée dans Streamlit et dans Qlik Cloud. Dans Qlik, le chargement a produit 424 lignes de performance et 44 écarts, sans erreur ni clé synthétique. Le tableau affiche **95,97 % de taux de service** pour **16 908 unités commandées**. La sélection du Drive D01 ramène ces mesures à **96,06 %** et **4 264 unités**. [Capture du tableau Qlik](captures/04-tableau-qlik.png)
+
+Le kit Qlik fournit le QVF avec données, le script de chargement autonome, les CSV et les expressions de reprise. Le même export peut servir de source tabulaire dans Looker Studio. [Guide Qlik Sense](bi/guide-qlik.md) · [Script Qlik autonome](bi/drive_qlik_inline.qvs)
 
 Le [parcours Dataform et BigQuery](dataform/README.md) fournit les sources, les assertions et le modèle incrémental. La compilation Dataform a été exécutée localement. Un projet GCP authentifié et un dataset de recette sont nécessaires pour exécuter les jobs BigQuery. La [configuration GitLab CI/CD](.gitlab-ci.yml) reprend les commandes de recette et de compilation.
 
